@@ -1,7 +1,7 @@
 {
   "name": "@theyahia/jazzcash-mcp",
-  "version": "1.0.0",
-  "description": "MCP server for JazzCash mobile wallet and payments (Pakistan)",
+  "version": "1.0.1",
+  "description": "MCP server for JazzCash — mobile wallet, bill payments (Pakistan)",
   "type": "module",
   "main": "dist/index.js",
   "bin": {
@@ -45,7 +45,8 @@
     "pakistan-api",
     "payments",
     "mobile-wallet",
-    "typescript"
+    "typescript",
+    "api"
   ],
   "license": "MIT",
   "repository": {
