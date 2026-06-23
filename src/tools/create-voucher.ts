@@ -1,30 +1,35 @@
 import { z } from "zod";
-import { JazzCashClient } from "../client.js";
-let _client: JazzCashClient | null = null;function getClient(): JazzCashClient { if (!_client) _client = new JazzCashClient(); return _client; }
+import { getClient } from "../client.js";
+import { ENDPOINTS, TXN_TYPE } from "../config.js";
+import { amountRupees, pkMobile, cnic6, txnRef, billReference, toPaisa, generateTxnRef } from "../validation.js";
+import type { JazzCashResponse } from "../types.js";
+
+// JazzCash has no dedicated "CreateVoucher" endpoint. An Over-The-Counter (OTC) voucher is
+// created via the standard payment call with pp_TxnType=OTC; the gateway returns a voucher
+// number that the customer redeems offline at a JazzCash outlet (there is no redeem API).
 export const createVoucherSchema = z.object({
-  amount: z.number().positive().describe("Voucher amount in PKR"),
-  mobile_number: z.string().describe("Mobile number for voucher (03XXXXXXXXX)"),
-  cnic: z.string().describe("Last 6 digits of CNIC"),
-  txn_ref: z.string().describe("Unique transaction reference"),
+  amount: amountRupees.describe("Voucher amount in PKR rupees (converted to paisa automatically)"),
+  mobile_number: pkMobile.describe("Customer mobile number (03XXXXXXXXX)"),
+  cnic: cnic6.describe("Last 6 digits of the customer's CNIC"),
+  description: z.string().trim().min(1).max(100).optional().describe("Voucher description"),
+  txn_ref: txnRef.describe("Unique transaction reference (auto-generated if omitted)"),
+  bill_reference: billReference.describe("Merchant bill reference for reconciliation (defaults to txn_ref)"),
 });
 
-export async function handleCreateVoucher(params: z.infer<typeof createVoucherSchema>): Promise<string> {
-  const dateTime = getClient().getFormattedDateTime();
-  const expiry = getClient().getExpiryDateTime();
+export async function handleCreateVoucher(
+  params: z.infer<typeof createVoucherSchema>
+): Promise<JazzCashResponse> {
+  const client = getClient();
+  const ref = params.txn_ref ?? generateTxnRef(client.getFormattedDateTime());
   const fields: Record<string, string> = {
-    pp_Amount: params.amount.toString(),
+    ...client.buildBaseFields({ expiry: true }),
+    pp_Amount: toPaisa(params.amount),
+    pp_BillReference: params.bill_reference ?? ref,
     pp_CNIC: params.cnic,
-    pp_Language: "EN",
-    pp_MerchantID: getClient().getMerchantId(),
     pp_MobileNumber: params.mobile_number,
-    pp_Password: getClient().getPassword(),
-    pp_TxnCurrency: "PKR",
-    pp_TxnDateTime: dateTime,
-    pp_TxnExpiryDateTime: expiry,
-    pp_TxnRefNo: params.txn_ref,
-    pp_TxnType: "MWALLET",
+    pp_TxnRefNo: ref,
+    pp_TxnType: TXN_TYPE.VOUCHER,
   };
-  fields.pp_SecureHash = getClient().generateHash(fields);
-  const result = await getClient().post("/2.0/Purchase/CreateVoucher", fields);
-  return JSON.stringify(result, null, 2);
+  if (params.description) fields.pp_Description = params.description;
+  return client.submit(ENDPOINTS.PAYMENT, fields);
 }

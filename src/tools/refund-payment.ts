@@ -1,22 +1,24 @@
 import { z } from "zod";
-import { JazzCashClient } from "../client.js";
-let _client: JazzCashClient | null = null;function getClient(): JazzCashClient { if (!_client) _client = new JazzCashClient(); return _client; }
+import { getClient } from "../client.js";
+import { ENDPOINTS } from "../config.js";
+import { amountRupees, toPaisa } from "../validation.js";
+import type { JazzCashResponse } from "../types.js";
+
+// NOTE: per the JazzCash v4.2 integration guide, refunds apply to CARD transactions,
+// not wallet/OTC. Verify applicability for your transaction type before relying on this.
 export const refundPaymentSchema = z.object({
-  txn_ref: z.string().describe("Original transaction reference to refund"),
-  amount: z.number().positive().describe("Refund amount in PKR"),
+  txn_ref: z.string().trim().min(1).max(32).describe("Original transaction reference to refund"),
+  amount: amountRupees.describe("Refund amount in PKR rupees (converted to paisa automatically)"),
 });
 
-export async function handleRefundPayment(params: z.infer<typeof refundPaymentSchema>): Promise<string> {
-  const dateTime = getClient().getFormattedDateTime();
+export async function handleRefundPayment(
+  params: z.infer<typeof refundPaymentSchema>
+): Promise<JazzCashResponse> {
+  const client = getClient();
   const fields: Record<string, string> = {
-    pp_Amount: params.amount.toString(),
-    pp_MerchantID: getClient().getMerchantId(),
-    pp_Password: getClient().getPassword(),
-    pp_TxnCurrency: "PKR",
-    pp_TxnDateTime: dateTime,
+    ...client.buildBaseFields({ language: false }),
+    pp_Amount: toPaisa(params.amount),
     pp_TxnRefNo: params.txn_ref,
   };
-  fields.pp_SecureHash = getClient().generateHash(fields);
-  const result = await getClient().post("/2.0/Purchase/Refund", fields);
-  return JSON.stringify(result, null, 2);
+  return client.submit(ENDPOINTS.REFUND, fields);
 }

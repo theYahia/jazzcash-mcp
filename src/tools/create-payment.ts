@@ -1,31 +1,30 @@
 import { z } from "zod";
-import { JazzCashClient } from "../client.js";
-let _client: JazzCashClient | null = null;function getClient(): JazzCashClient { if (!_client) _client = new JazzCashClient(); return _client; }
+import { getClient } from "../client.js";
+import { ENDPOINTS, TXN_TYPE } from "../config.js";
+import { amountRupees, pkMobile, txnRef, billReference, toPaisa, generateTxnRef } from "../validation.js";
+import type { JazzCashResponse } from "../types.js";
+
 export const createPaymentSchema = z.object({
-  amount: z.number().positive().describe("Payment amount in PKR (paisa)"),
-  mobile_number: z.string().describe("Customer mobile number (03XXXXXXXXX)"),
-  description: z.string().describe("Payment description"),
-  txn_ref: z.string().describe("Unique transaction reference"),
+  amount: amountRupees.describe("Payment amount in PKR rupees (converted to paisa automatically)"),
+  mobile_number: pkMobile.describe("Customer mobile wallet number (03XXXXXXXXX)"),
+  description: z.string().trim().min(1).max(100).describe("Payment description"),
+  txn_ref: txnRef.describe("Unique transaction reference (auto-generated if omitted)"),
+  bill_reference: billReference.describe("Merchant bill reference for reconciliation (defaults to txn_ref)"),
 });
 
-export async function handleCreatePayment(params: z.infer<typeof createPaymentSchema>): Promise<string> {
-  const dateTime = getClient().getFormattedDateTime();
-  const expiry = getClient().getExpiryDateTime();
+export async function handleCreatePayment(
+  params: z.infer<typeof createPaymentSchema>
+): Promise<JazzCashResponse> {
+  const client = getClient();
+  const ref = params.txn_ref ?? generateTxnRef(client.getFormattedDateTime());
   const fields: Record<string, string> = {
-    pp_Amount: params.amount.toString(),
-    pp_BillReference: "billRef",
+    ...client.buildBaseFields({ expiry: true }),
+    pp_Amount: toPaisa(params.amount),
+    pp_BillReference: params.bill_reference ?? ref,
     pp_Description: params.description,
-    pp_Language: "EN",
-    pp_MerchantID: getClient().getMerchantId(),
     pp_MobileNumber: params.mobile_number,
-    pp_Password: getClient().getPassword(),
-    pp_TxnCurrency: "PKR",
-    pp_TxnDateTime: dateTime,
-    pp_TxnExpiryDateTime: expiry,
-    pp_TxnRefNo: params.txn_ref,
-    pp_TxnType: "MWALLET",
+    pp_TxnRefNo: ref,
+    pp_TxnType: TXN_TYPE.WALLET,
   };
-  fields.pp_SecureHash = getClient().generateHash(fields);
-  const result = await getClient().post("/2.0/Purchase/DoMWalletTransaction", fields);
-  return JSON.stringify(result, null, 2);
+  return client.submit(ENDPOINTS.PAYMENT, fields);
 }
