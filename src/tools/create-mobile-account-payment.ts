@@ -1,33 +1,34 @@
 import { z } from "zod";
-import { JazzCashClient } from "../client.js";
-let _client: JazzCashClient | null = null;function getClient(): JazzCashClient { if (!_client) _client = new JazzCashClient(); return _client; }
+import { getClient } from "../client.js";
+import { ENDPOINTS, TXN_TYPE } from "../config.js";
+import { amountRupees, pkMobile, cnic6, txnRef, billReference, toPaisa, generateTxnRef } from "../validation.js";
+import type { JazzCashResponse } from "../types.js";
+
+// "Mobile Account" is the CNIC-enabled variant of the same MWALLET transaction type
+// (JazzCash has no separate "MA" transaction type — Mobile Account == MWALLET).
 export const createMobileAccountPaymentSchema = z.object({
-  amount: z.number().positive().describe("Amount in PKR"),
-  mobile_number: z.string().describe("Mobile account number (03XXXXXXXXX)"),
-  cnic: z.string().describe("Last 6 digits of CNIC"),
-  description: z.string().optional().describe("Payment description"),
-  txn_ref: z.string().describe("Unique transaction reference"),
+  amount: amountRupees.describe("Payment amount in PKR rupees (converted to paisa automatically)"),
+  mobile_number: pkMobile.describe("Mobile account number (03XXXXXXXXX)"),
+  cnic: cnic6.describe("Last 6 digits of the customer's CNIC"),
+  description: z.string().trim().min(1).max(100).optional().describe("Payment description"),
+  txn_ref: txnRef.describe("Unique transaction reference (auto-generated if omitted)"),
+  bill_reference: billReference.describe("Merchant bill reference for reconciliation (defaults to txn_ref)"),
 });
 
-export async function handleCreateMobileAccountPayment(params: z.infer<typeof createMobileAccountPaymentSchema>): Promise<string> {
-  const dateTime = getClient().getFormattedDateTime();
-  const expiry = getClient().getExpiryDateTime();
+export async function handleCreateMobileAccountPayment(
+  params: z.infer<typeof createMobileAccountPaymentSchema>
+): Promise<JazzCashResponse> {
+  const client = getClient();
+  const ref = params.txn_ref ?? generateTxnRef(client.getFormattedDateTime());
   const fields: Record<string, string> = {
-    pp_Amount: params.amount.toString(),
-    pp_BillReference: "billRef",
+    ...client.buildBaseFields({ expiry: true }),
+    pp_Amount: toPaisa(params.amount),
+    pp_BillReference: params.bill_reference ?? ref,
     pp_CNIC: params.cnic,
-    pp_Description: params.description ?? "",
-    pp_Language: "EN",
-    pp_MerchantID: getClient().getMerchantId(),
     pp_MobileNumber: params.mobile_number,
-    pp_Password: getClient().getPassword(),
-    pp_TxnCurrency: "PKR",
-    pp_TxnDateTime: dateTime,
-    pp_TxnExpiryDateTime: expiry,
-    pp_TxnRefNo: params.txn_ref,
-    pp_TxnType: "MA",
+    pp_TxnRefNo: ref,
+    pp_TxnType: TXN_TYPE.WALLET,
   };
-  fields.pp_SecureHash = getClient().generateHash(fields);
-  const result = await getClient().post("/2.0/Purchase/DoMWalletTransaction", fields);
-  return JSON.stringify(result, null, 2);
+  if (params.description) fields.pp_Description = params.description;
+  return client.submit(ENDPOINTS.PAYMENT, fields);
 }

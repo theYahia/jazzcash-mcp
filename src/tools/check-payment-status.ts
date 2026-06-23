@@ -1,17 +1,21 @@
 import { z } from "zod";
-import { JazzCashClient } from "../client.js";
-let _client: JazzCashClient | null = null;function getClient(): JazzCashClient { if (!_client) _client = new JazzCashClient(); return _client; }
+import { getClient } from "../client.js";
+import { ENDPOINTS } from "../config.js";
+import type { JazzCashResponse } from "../types.js";
+
+// Status inquiry via the canonical PaymentInquiry/Inquire endpoint
+// (absorbs the former duplicate `inquire_transaction` tool).
 export const checkPaymentStatusSchema = z.object({
-  txn_ref: z.string().describe("Transaction reference number to check"),
+  txn_ref: z.string().trim().min(1).max(32).describe("Transaction reference number to inquire about"),
 });
 
-export async function handleCheckPaymentStatus(params: z.infer<typeof checkPaymentStatusSchema>): Promise<string> {
+export async function handleCheckPaymentStatus(
+  params: z.infer<typeof checkPaymentStatusSchema>
+): Promise<JazzCashResponse> {
+  const client = getClient();
   const fields: Record<string, string> = {
-    pp_MerchantID: getClient().getMerchantId(),
-    pp_Password: getClient().getPassword(),
+    ...client.buildBaseFields({ dateTime: false, currency: false, language: false }),
     pp_TxnRefNo: params.txn_ref,
   };
-  fields.pp_SecureHash = getClient().generateHash(fields);
-  const result = await getClient().post("/2.0/Purchase/TransactionStatus", fields);
-  return JSON.stringify(result, null, 2);
+  return client.submit(ENDPOINTS.INQUIRY, fields);
 }
