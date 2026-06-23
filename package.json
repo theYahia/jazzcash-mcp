@@ -1,7 +1,7 @@
 {
   "name": "@theyahia/jazzcash-mcp",
-  "version": "1.0.1",
-  "description": "MCP server for JazzCash — mobile wallet, bill payments (Pakistan)",
+  "version": "2.0.0",
+  "description": "MCP server for JazzCash — mobile wallet, mobile account, OTC vouchers, refunds (Pakistan)",
   "type": "module",
   "main": "dist/index.js",
   "bin": {
