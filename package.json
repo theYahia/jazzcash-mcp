@@ -1,6 +1,6 @@
 {
   "name": "@theyahia/jazzcash-mcp",
-  "version": "2.0.0",
+  "version": "2.0.1",
   "description": "MCP server for JazzCash — mobile wallet, mobile account, OTC vouchers, refunds (Pakistan)",
   "type": "module",
   "main": "dist/index.js",
@@ -14,6 +14,7 @@
     "node": ">=18.0.0"
   },
   "scripts": {
+    "prebuild": "node -e \"require('fs').rmSync('dist',{recursive:true,force:true})\"",
     "build": "tsc",
     "dev": "tsx src/index.ts",
     "start": "node dist/index.js",

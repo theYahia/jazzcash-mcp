@@ -4,6 +4,13 @@ All notable changes to this project are documented here. The format is based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.0.1]
+
+### Fixed
+- Package no longer ships stale compiled files for the removed tools. `tsc` does not prune
+  `dist/`, so the 2.0.0 tarball still contained inert `get-balance`/`redeem-voucher`/`inquire-transaction`
+  artifacts. Added a cross-platform `prebuild` step that wipes `dist/` before each build.
+
 ## [2.0.0]
 
 Correctness-first overhaul. The secure-hash construction, amount units, and tool surface were
@@ -55,6 +62,7 @@ several independent integrations.
 ## [1.0.0]
 - Initial release: JazzCash payments MCP server (8 tools).
 
+[2.0.1]: https://github.com/theYahia/jazzcash-mcp/releases/tag/v2.0.1
 [2.0.0]: https://github.com/theYahia/jazzcash-mcp/releases/tag/v2.0.0
 [1.0.1]: https://github.com/theYahia/jazzcash-mcp/releases/tag/v1.0.1
 [1.0.0]: https://github.com/theYahia/jazzcash-mcp/releases/tag/v1.0.0
