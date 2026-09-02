@@ -1,6 +1,6 @@
-# jazzcash-mcp
+# JazzCash MCP — accept Pakistani mobile wallet payments from an AI assistant
 
-MCP server for the JazzCash payment gateway (Pakistan). Exposes Mobile Wallet payments, CNIC-enabled Mobile Account payments, Over-The-Counter (OTC) vouchers, status inquiry, and refunds as MCP tools. Requests are signed with JazzCash's HMAC-SHA256 secure hash, and responses are hash-verified.
+If you were looking for a way to take JazzCash payments from Claude or another AI assistant, charge a CNIC-enabled Mobile Account, issue an over-the-counter voucher or refund a transaction without writing gateway code, this is it. 5 tools cover Mobile Wallet payments, Mobile Account payments, OTC vouchers, status inquiry and refunds. Requests are signed with the JazzCash HMAC-SHA256 secure hash, and responses are hash-verified.
 
 ## Tools (5)
 
@@ -107,3 +107,4 @@ npm run dev     # run from source via tsx
 ## License
 
 MIT
+
