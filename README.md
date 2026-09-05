@@ -108,3 +108,6 @@ npm run dev     # run from source via tsx
 
 MIT
 
+---
+
+Telegram: [@vhodvai](https://t.me/vhodvai)
